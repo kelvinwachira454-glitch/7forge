@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7Forge | Admin Dashboard</title>
+
+  <link rel="icon" type="image/png" href="images/7forge logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="responsive.css" />
+</head>
+
+<body>
+
+<header>
+  <div class="logo">
+    <h1>7Forge Admin</h1>
+  </div>
+  <button id="logoutBtn" class="btn">Logout</button>
+</header>
+
+<div class="admin-container">
+
+  <form id="designForm" class="admin-form">
+    <h2>Upload New Design</h2>
+
+    <input type="text" id="title" placeholder="Project Title" required>
+    <select id="category" required>
+      <option value="">Select Category</option>
+      <option value="Residential">Residential</option>
+      <option value="Commercial">Commercial</option>
+      <option value="Industrial">Industrial</option>
+      <option value="Sustainable">Sustainable</option>
+    </select>
+
+    <input type="text" id="location" placeholder="Location">
+    <input type="text" id="timeline" placeholder="Timeline">
+    <input type="text" id="budget" placeholder="Budget Range">
+
+    <textarea id="challenges" placeholder="Challenges"></textarea>
+    <textarea id="solutions" placeholder="Solutions"></textarea>
+    <textarea id="testimonial" placeholder="Client Testimonial"></textarea>
+
+    <div class="file-upload">
+      <input type="file" id="media" multiple accept="image/*,video/*">
+    </div>
+
+    <button type="submit">Upload Design</button>
+  </form>
+
+  <h2>Uploaded Designs</h2>
+
+  <div id="adminDesignList" class="admin-grid"></div>
+
+  <h2>Design Requests</h2>
+    <div id="requestList" class="admin-grid"></div>
+
+  <h2>Community Members</h2>
+  <div id="usersList"></div>
+
+
+</div>
+<section class="blank"></section>
+
+
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {
+  getFirestore, collection, addDoc, getDocs, deleteDoc, doc
+} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getAuth, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getDatabase, ref, get, child } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDq1ph1ScC3ktHOZUcWAySRmo8lpDk5auA",
+  authDomain: "forge-3e47e.firebaseapp.com",
+  projectId: "forge-3e47e",
+  storageBucket: "forge-3e47e.appspot.com",
+  messagingSenderId: "352198450885",
+  appId: "1:352198450885:web:53be18e9e7190ce22c5aac"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+const rtdb = getDatabase(app);
+
+const CLOUD_NAME = "dyerhgmor";
+const UPLOAD_PRESET = "designs";
+
+async function uploadFiles(files) {
+  const urls = [];
+  for (const file of files) {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("upload_preset", UPLOAD_PRESET);
+
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/auto/upload`, {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await res.json();
+    if (!data.secure_url) throw new Error("Cloudinary upload failed");
+    urls.push(data.secure_url);
+  }
+  return urls;
+}
+
+const list = document.getElementById("adminDesignList");
+const form = document.getElementById("designForm");
+
+const mediaInput = document.getElementById("media");
+const titleInput = document.getElementById("title");
+const categoryInput = document.getElementById("category");
+const locationInput = document.getElementById("location");
+const timelineInput = document.getElementById("timeline");
+const budgetInput = document.getElementById("budget");
+const challengesInput = document.getElementById("challenges");
+const solutionsInput = document.getElementById("solutions");
+const testimonialInput = document.getElementById("testimonial");
+
+const requestList = document.getElementById("requestList");
+const usersList = document.getElementById("usersList");
+const adminGalleryGrid = document.getElementById("adminGalleryGrid");
+
+async function renderAdmin() {
+  list.innerHTML = "";
+  const snap = await getDocs(collection(db, "designs"));
+
+  if (snap.empty) {
+    list.innerHTML = "<p>No designs uploaded yet.</p>";
+    return;
+  }
+
+  snap.forEach(docSnap => {
+    const d = docSnap.data();
+
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.innerHTML = `
+      <img src="${d.media[0]}" alt="${d.title}">
+      <div class="info">
+        <h4>${d.title}</h4>
+        <button class="delete-btn" title="Delete Design">🗑</button>
+      </div>
+    `;
+
+    card.querySelector(".delete-btn").addEventListener("click", async () => {
+      if (!confirm(`Delete design "${d.title}"?`)) return;
+      await deleteDoc(doc(db, "designs", docSnap.id));
+      renderAdmin();
+      loadAdminGallery();
+    });
+
+    list.appendChild(card);
+  });
+}
+
+form.addEventListener("submit", async e => {
+  e.preventDefault();
+
+  const files = [...mediaInput.files];
+  if (!files.length) return alert("Upload at least one file");
+
+  const urls = await uploadFiles(files);
+
+  await addDoc(collection(db, "designs"), {
+    title: titleInput.value,
+    category: categoryInput.value,
+    location: locationInput.value,
+    timeline: timelineInput.value,
+    budget: budgetInput.value,
+    challenges: challengesInput.value,
+    solutions: solutionsInput.value,
+    testimonial: testimonialInput.value,
+    media: urls,
+    comments: []
+  });
+
+  form.reset();
+  renderAdmin();
+  loadAdminGallery();
+});
+
+async function renderRequests() {
+  requestList.innerHTML = "";
+
+  const snap = await getDocs(collection(db, "designRequests"));
+  if (snap.empty) {
+    requestList.innerHTML = "<p>No design requests yet.</p>";
+    return;
+  }
+
+  snap.forEach(docSnap => {
+    const r = docSnap.data();
+
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.innerHTML = `
+      <button class="delete-btn" title="Delete Request">&times;</button>
+      <div class="info">
+        <h4>${r.name}</h4>
+        <p><strong>Email:</strong> ${r.email}</p>
+        <p><strong>Phone:</strong> ${r.phone}</p>
+        <p>${r.description}</p>
+        <small>${new Date(r.created).toLocaleString()}</small>
+      </div>
+    `;
+
+    card.querySelector(".delete-btn").addEventListener("click", async () => {
+      if (!confirm(`Delete request from ${r.name}?`)) return;
+      await deleteDoc(doc(db, "designRequests", docSnap.id));
+      renderRequests();
+    });
+
+    requestList.appendChild(card);
+  });
+}
+
+async function renderUsers() {
+  usersList.innerHTML = "";
+
+  const snapshot = await get(child(ref(rtdb), "users"));
+  if (!snapshot.exists()) {
+    usersList.innerHTML = "<p>No members yet.</p>";
+    return;
+  }
+
+  const users = snapshot.val();
+  Object.values(users).forEach(u => {
+    const card = document.createElement("div");
+    card.className = "admin-card";
+    card.innerHTML = `
+      <div class="info">
+        <h4>${u.name}</h4>
+        <p>${u.email}</p>
+      </div>
+    `;
+    usersList.appendChild(card);
+  });
+}
+
+async function loadAdminGallery() {
+  if (!adminGalleryGrid) return;
+  adminGalleryGrid.innerHTML = "";
+
+  const snapshot = await getDocs(collection(db, "designs"));
+  snapshot.forEach(docSnap => {
+    const data = docSnap.data();
+    if (!data.media) return;
+
+    data.media.forEach(url => {
+      const img = document.createElement("img");
+      img.src = url;
+      img.loading = "lazy";
+      adminGalleryGrid.appendChild(img);
+    });
+  });
+}
+
+document.getElementById("logoutBtn").addEventListener("click", async () => {
+  try {
+    await signOut(auth);
+    window.location.href = "designs.html";   
+  } catch (err) {
+    alert("Logout failed: " + err.message);
+  }
+});
+
+renderAdmin();
+renderRequests();
+renderUsers();
+loadAdminGallery();
+
+</script>
+
+</body>
+</html>

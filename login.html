@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7Forge | Login</title>
+  <link rel="icon" type="image/png" href="images/7forge logo.jpg" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="responsive.css" />
+  <link
+    href="https://cdn.jsdelivr.net/npm/remixicon@4.7.0/fonts/remixicon.css"
+    rel="stylesheet"
+  />
+  <script defer src="js/main.js"></script>
+</head>
+
+<body>
+  <header>
+    <div class="menu-toggle" id="menu-toggle">
+      ☰
+    </div>
+
+    <nav id="ul">
+      <ul>
+        <li><a href="index.html">Home</a></li>
+        <li><a href="designs.html">Designs</a></li>
+        <li><a href="services.html">Services</a></li>
+        <li><a href="about.html">About Us</a></li>
+      </ul>
+    </nav>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const menuToggle = document.getElementById("menu-toggle");
+      const navMenu = document.querySelector("nav ul");
+      menuToggle.addEventListener("click", () => navMenu.classList.toggle("active"));
+    });
+    </script>
+    
+    <h1>7Forge</h1>
+    
+    <a href="index.html" class="logo">
+      <img src="images/7forge logo.jpg" alt="7Forge logo">
+    </a>
+
+  </header>
+
+  <div class="auth-container">
+    <h2>Welcome Back To The Community</h2>
+    <form id="loginForm">
+      <input type="email" id="loginEmail" placeholder="Email" required />
+      <input type="password" id="loginPassword" placeholder="Password" required />
+      <div id="showPassContainer">
+        <input type="checkbox" id="showPass">
+        <label for="showPass">Show Password</label>
+      </div>
+      <button type="submit">Join Community</button>
+    </form>
+    <p><a href="forgot-password.html">Forgot Password?</a></p>
+    <p>New to the community? <a href="signup.html">Join Now</a></p>
+  </div>
+
+<link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+
+
+  <script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, sendEmailVerification } from "https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js";
+
+ const firebaseConfig = {
+    apiKey: "AIzaSyDq1ph1ScC3ktHOZUcWAySRmo8lpDk5auA",
+    authDomain: "forge-3e47e.firebaseapp.com",
+    projectId: "forge-3e47e",
+    storageBucket: "forge-3e47e.firebasestorage.app",
+    messagingSenderId: "352198450885",
+    appId: "1:352198450885:web:53be18e9e7190ce22c5aac"
+  };
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+const ADMIN_EMAIL = "7forgeconstruction@gmail.com";
+
+const emailInput = document.getElementById("loginEmail");
+const passwordInput = document.getElementById("loginPassword");
+const showPassCheckbox = document.getElementById("showPass");
+
+showPassCheckbox.addEventListener("change", () => {
+  passwordInput.type = showPassCheckbox.checked ? "text" : "password";
+});
+
+ emailInput.addEventListener("input", () => {
+  if (emailInput.value.trim().toLowerCase() === ADMIN_EMAIL) {
+    showPassCheckbox.checked = false;
+    showPassCheckbox.disabled = true;
+    passwordInput.type = "password";
+  } else {
+    showPassCheckbox.disabled = false;
+  }
+}); 
+
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const email = emailInput.value.trim();
+  const password = passwordInput.value.trim();
+
+  if (!email || !password) {
+    alert("⚠️ Please enter both email and password.");
+    return;
+  }
+
+  try {
+    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+    const user = userCredential.user;
+
+    if (!user.emailVerified) {
+      alert("⚠️ Please verify your email first. A new verification link has been sent.");
+      await sendEmailVerification(user);
+      return;
+    }
+    localStorage.setItem("zaniUser", JSON.stringify({ email: user.email, uid: user.uid }));
+
+    if (email === ADMIN_EMAIL) {
+      alert("Welcome Admin! Redirecting to dashboard...");
+      window.location.href = "admin.html";
+      return;
+    }
+
+const redirectAfterLogin = localStorage.getItem("postLoginRedirect");
+const redirectMessage = localStorage.getItem("postLoginMessage");
+
+if (redirectAfterLogin) {
+  if (redirectMessage) {
+    alert(redirectMessage);
+    localStorage.removeItem("postLoginMessage");
+  }
+
+  localStorage.removeItem("postLoginRedirect");
+  window.location.href = redirectAfterLogin;
+} else {
+  alert("Welcome back to 7Forge Community!");
+  window.location.href = "designs.html";
+}
+
+
+
+  } catch (error) {
+    console.log(error);
+
+    switch (error.code) {
+      case "auth/invalid-email":
+        alert("❌ Invalid email format. Please check and try again.");
+        break;
+      case "auth/user-not-found":
+        alert("❌ No account found with this email. Redirecting to signup...");
+        window.location.href = "signup.html";
+        break;
+      case "auth/wrong-password":
+        alert("❌ Incorrect password. If you forgot it, you can reset your password.");
+        break;
+      case "auth/invalid-credential":
+        alert("❌ Invalid credentials. Please check your email and password.");
+        break;
+      default:
+        alert("❌ Error has occured");
+    }
+  }
+});
+</script>
+
+</body>
+</html>
